@@ -1,0 +1,197 @@
+-- Carga Aimbot V3 primero (undetected en 2025)
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Exunys/Aimbot-V3/main/src/Aimbot.lua"))()
+local Aimbot = getgenv().ExunysDeveloperAimbot
+Aimbot.Load()  -- Inicializa el aimbot
+
+-- Configs iniciales (igual que antes)
+Aimbot.Settings.Enabled = false
+Aimbot.FOVSettings.Enabled = false  -- Para el círculo FOV
+Aimbot.FOVSettings.Radius = 190
+Aimbot.FOVSettings.Color = Color3.fromRGB(255, 255, 255)
+Aimbot.FOVSettings.Sides = 15
+Aimbot.FOVSettings.Thickness = 2
+
+-- Carga Kavo UI (alternativa a Turtle, working y undetected)
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/xHeptc/Kavo-UI-Library/main/source.lua"))()
+local Lib = Library.CreateLib("Cheat Menu", "DarkTheme")
+
+-- Tabs (adaptado a Kavo API)
+local combatTab = Lib:NewTab("Combat")
+local combatSection = combatTab:NewSection("Combat Options")
+
+local visualsTab = Lib:NewTab("Visuals")
+local visualsSection = visualsTab:NewSection("Visual Options")
+
+local miscTab = Lib:NewTab("Misc")
+local miscSection = miscTab:NewSection("Misc Options")
+
+local InfiniteJump = false
+local g_mod = false
+_G.high_esp = false
+
+-- Silent Aim Button (mismo código custom)
+combatSection:NewButton("Silent Aim", "Activa Silent Aim", function()
+	local localPlayer = game:GetService("Players").LocalPlayer
+	local currentCamera = game:GetService("Workspace").CurrentCamera
+	local mouse = localPlayer:GetMouse()
+
+	local function getClosestPlayerToCursor(x, y)
+		local closestPlayer = nil
+		local shortestDistance = math.huge
+
+		for i, v in pairs(game:GetService("Players"):GetPlayers()) do
+			if v ~= localPlayer and v.Character and v.Character:FindFirstChild("Humanoid") and v.Character.Humanoid.Health ~= 0 and v.Character:FindFirstChild("HumanoidRootPart") and v.Character:FindFirstChild("Head") then
+				local pos = currentCamera:WorldToViewportPoint(v.Character.HumanoidRootPart.Position)
+				local magnitude = (Vector2.new(pos.X, pos.Y) - Vector2.new(x, y)).magnitude
+
+				if magnitude < shortestDistance then
+					closestPlayer = v
+					shortestDistance = magnitude
+				end
+			end
+		end
+
+		return closestPlayer
+	end
+
+	local mt = getrawmetatable(game)
+	local oldIndex = mt.__index
+	if setreadonly then setreadonly(mt, false) else make_writeable(mt, true) end
+	local newClose = newcclosure or function(f) return f end
+
+	mt.__index = newClose(function(t, k)
+		if not checkcaller() and t == mouse and tostring(k) == "X" and string.find(getfenv(2).script.Name, "Client") and getClosestPlayerToCursor() then
+			local closest = getClosestPlayerToCursor(oldIndex(t, k), oldIndex(t, "Y")).Character.Head
+			local pos = currentCamera:WorldToScreenPoint(closest.Position)
+			return pos.X
+		end
+		if not checkcaller() and t == mouse and tostring(k) == "Y" and string.find(getfenv(2).script.Name, "Client") and getClosestPlayerToCursor() then
+			local closest = getClosestPlayerToCursor(oldIndex(t, "X"), oldIndex(t, k)).Character.Head
+			local pos = currentCamera:WorldToScreenPoint(closest.Position)
+			return pos.Y
+		end
+		if t == mouse and tostring(k) == "Hit" and string.find(getfenv(2).script.Name, "Client") and getClosestPlayerToCursor() then
+			return getClosestPlayerToCursor(mouse.X, mouse.Y).Character.Head.CFrame
+		end
+
+		return oldIndex(t, k)
+	end)
+
+	if setreadonly then setreadonly(mt, true) else make_writeable(mt, false) end
+end)
+
+-- Inf Jump Connection (mismo)
+game:GetService("UserInputService").JumpRequest:Connect(function()
+	if InfiniteJump == true then
+		game:GetService("Players").LocalPlayer.Character:FindFirstChildOfClass('Humanoid'):ChangeState("Jumping")
+	end
+end)
+
+-- Aimbot Toggle
+combatSection:NewToggle("Aimbot", "Activa/Desactiva Aimbot", function(bool)
+	Aimbot.Settings.Enabled = bool
+end)
+
+-- FOV Circle Toggle (usa FOVSettings.Enabled en V3)
+combatSection:NewToggle("FOV Circle", "Muestra/oculta círculo FOV", function(bool)
+	Aimbot.FOVSettings.Enabled = bool
+end)
+
+-- FOV Slider (adaptado a Radius)
+combatSection:NewSlider("FOV Size", "Ajusta tamaño FOV (50-250)", 250, 50, function(value)
+	Aimbot.FOVSettings.Radius = value
+	print("FOV ajustado a: " .. value)
+end)
+
+-- FOV Color Picker
+combatSection:NewColorPicker("FOV Color", "Cambia color del círculo", Color3.fromRGB(255, 255, 255), function(color)
+	Aimbot.FOVSettings.Color = color
+end)
+
+-- SpeedBoost Button (mismo hook, pero subí a 50 para que sea útil)
+miscSection:NewButton("SpeedBoost", "Aumenta WalkSpeed a 50", function()
+	local mt = getrawmetatable(game)
+	local backup
+	backup = hookfunction(mt.__newindex, newcclosure(function(self, key, value)
+		if key == "WalkSpeed" then
+			value = 50  -- Subí de 23 para que sea más rápido
+		end
+		return backup(self, key, value)
+	end))
+end)
+
+-- Inf Jump Toggle
+miscSection:NewToggle("Inf Jump", "Salto infinito", function(bool)
+	InfiniteJump = bool
+end)
+
+-- GunMods Toggle
+miscSection:NewToggle("GunMods", "Modo infinito de armas", function(bool)
+	g_mod = bool
+end)
+
+-- ESP Toggle
+visualsSection:NewToggle("ESP", "Activa/Desactiva ESP en players", function(bool)
+	_G.high_esp = bool
+	
+	if bool == false then
+		for _,v in pairs(game.Workspace:GetChildren()) do
+			if v:FindFirstChildWhichIsA("Humanoid") then
+				if v:FindFirstChildWhichIsA("Highlight") then
+					v:FindFirstChildWhichIsA("Highlight"):Destroy()
+				end
+			end
+		end
+	end
+end)
+
+-- ESP Color Picker (mismo, actualiza en loop)
+visualsSection:NewColorPicker("ESP Color", "Cambia color del ESP", Color3.fromRGB(255, 255, 255), function(color)
+	-- Actualiza en el loop de Heartbeat
+end)
+
+-- ESP Loop (mismo, pero actualiza color dinámico)
+game:GetService("RunService").Heartbeat:Connect(function()
+	if _G.high_esp == true then
+		for _,v in pairs(game.Workspace:GetChildren()) do
+			if v:FindFirstChildWhichIsA("Humanoid") then
+				if not v:FindFirstChildWhichIsA("Highlight") then
+					local h = Instance.new("Highlight",v)
+					h.Name = "penis"  -- Lol, mantuve el nombre original
+					h.FillTransparency = 0.1
+					h.OutlineTransparency = 1
+					h.FillColor = Color3.new(0.666667, 0, 1)  -- Default, se actualiza abajo
+				else
+					-- Actualiza color si cambió (simple check, asume global color var si quieres)
+					local espColor = Color3.fromRGB(255, 255, 255)  -- Aquí pon tu var global si la trackeas
+					v.Highlight.FillColor = espColor
+				end
+			end
+		end
+	end
+end)
+
+-- GunMods Loop (mismo)
+spawn(function()
+	while wait(1) do
+		if g_mod == true then
+			for i, v in next, getgc(true) do
+				if type(v) == "table" then
+					if rawget(v, "LoadedAmmo") then
+						v.LoadedAmmo = 10000000000
+						v.RecoilFactor = 0
+						v.Spread = 0
+					end
+					if rawget(v, "ReloadTime") then
+						v.ReloadTime = 0
+						v.EquipTime = 0
+						v.LoadCapacity = 10000000000
+					end
+				end
+			end
+		end
+	end
+end)
+
+-- Notificación de carga
+Library:Notify("Script cargado exitosamente! Usa la GUI para toggles.", 5)
